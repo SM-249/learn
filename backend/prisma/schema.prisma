@@ -1,0 +1,733 @@
+// This is your Prisma schema file for Haftusaar
+// Tech Stack: PostgreSQL · Redis · BullMQ · Express · Next.js
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────────
+
+enum Role {
+  ADMIN
+  MANAGER
+  STAFF
+  VIEW
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  DISQUALIFIED
+}
+
+enum DealStage {
+  NEW
+  CONTACTED
+  PROPOSAL_SENT
+  NEGOTIATION
+  CLOSED_WON
+  CLOSED_LOST
+}
+
+enum QuoteStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  EXPIRED
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+}
+
+enum PaymentMethod {
+  UPI
+  NEFT
+  CASH
+  CARD
+  CHEQUE
+  BANK_TRANSFER
+}
+
+enum TaskPriority {
+  URGENT
+  HIGH
+  LOW
+  NORMAL
+}
+
+enum TaskStatus {
+  TO_DO
+  IN_PROGRESS
+  DONE
+  OVERDUE
+}
+
+enum ActivityEntity {
+  LEAD
+  DEAL
+  CLIENT
+  QUOTE
+  INVOICE
+  RECEIPT
+  TASK
+  USER
+}
+
+// ─────────────────────────────────────────────
+// USERS & AUTH
+// ─────────────────────────────────────────────
+
+model User {
+  id                  String    @id @default(uuid())
+  name                String
+  email               String    @unique
+  password            String
+  role                Role      @default(STAFF)
+  avatar              String?
+  isActive            Boolean   @default(true)
+  refreshToken        String?
+  emailVerified       Boolean   @default(false)
+  emailVerifyToken    String?
+  emailVerifyExpiry   DateTime?
+  passwordResetToken  String?
+  passwordResetExpiry DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  // Relations
+  leads              Lead[]              @relation("AssignedLeads")
+  deals              Deal[]              @relation("AssignedDeals")
+  tasks              Task[]              @relation("AssignedTasks")
+  createdTasks       Task[]              @relation("CreatedTasks")
+  activities         ActivityLog[]
+  auditLogs          AuditLog[]
+  emailLogs          EmailLog[]
+  attendance         Attendance[]
+  calendarEvents     CalendarEvent[]     @relation("CreatedCalendarEvents")
+  leaveRequests      LeaveRequest[]      @relation("LeaveRequests")
+  leaveReviews       LeaveRequest[]      @relation("LeaveReviews")
+  permissionRequests PermissionRequest[] @relation("PermissionRequests")
+  permissionReviews  PermissionRequest[] @relation("PermissionReviews")
+  notifications      Notification[]
+
+  @@map("users")
+}
+
+// ─────────────────────────────────────────────
+// COMPANY SETTINGS
+// ─────────────────────────────────────────────
+
+model CompanySettings {
+  id               String   @id @default(uuid())
+  name             String
+  logo             String?
+  signature        String?
+  gstin            String?
+  pan              String?
+  address          String?
+  city             String?
+  state            String?
+  pincode          String?
+  phone            String?
+  email            String?
+  website          String?
+  currency         String   @default("INR")
+  invoicePrefix    String   @default("INV")
+  quotePrefix      String   @default("QUO")
+  receiptPrefix    String   @default("RCP")
+  paymentTerms     String?
+  footerNote       String?
+  bankName         String?
+  bankAccount      String?
+  bankIfsc         String?
+  bankBranch       String?
+  upiId            String?
+  smtpHost         String?
+  smtpPort         Int?
+  smtpUser         String?
+  smtpPass         String?
+  smtpFrom         String?
+  smtpReplyTo      String?
+  mailerProvider   String   @default("smtp")
+  mailerApiKey     String?
+  mailerApiFrom    String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("company_settings")
+}
+
+// ─────────────────────────────────────────────
+// PIPELINE STAGES
+// ─────────────────────────────────────────────
+
+model PipelineStage {
+  id             String   @id @default(uuid())
+  name           String
+  color          String   @default("#6366f1")
+  order          Int
+  probability    Float    @default(0)
+  isDefault      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  deals          Deal[]
+
+  @@map("pipeline_stages")
+}
+
+// ─────────────────────────────────────────────
+// LEAD SOURCES
+// ─────────────────────────────────────────────
+
+model LeadSource {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  type      String   @default("WEBSITE") // WEBSITE / REFERRAL / SOCIAL / COLD_CALL
+  createdAt DateTime @default(now())
+
+  leads     Lead[]
+
+  @@map("lead_sources")
+}
+
+// ─────────────────────────────────────────────
+// LEADS
+// ─────────────────────────────────────────────
+
+model Lead {
+  id              String     @id @default(uuid())
+  slug            String?    @unique
+  name            String
+  email           String?
+  phone           String?
+  company         String?
+  serviceInterest String?
+  estimatedValue  Float?
+  status          LeadStatus @default(NEW)
+  sourceId        String?
+  assignedToId    String?
+  notes           String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  source          LeadSource? @relation(fields: [sourceId], references: [id])
+  assignedTo      User?       @relation("AssignedLeads", fields: [assignedToId], references: [id])
+  deal            Deal?
+
+  @@map("leads")
+}
+
+// ─────────────────────────────────────────────
+// COMPANIES (CLIENTS)
+// ─────────────────────────────────────────────
+
+model Company {
+  id              String   @id @default(uuid())
+  slug            String?  @unique
+  name            String
+  gstin           String?
+  pan             String?
+  address         String?
+  city            String?
+  state           String?
+  pincode         String?
+  phone           String?
+  email           String?
+  website         String?
+  industry        String?
+  accountManagerId String?
+  healthScore     Float    @default(100)
+  totalRevenue    Float    @default(0)
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  contacts        Contact[]
+  deals           Deal[]
+  projects        Project[]
+  invoices        Invoice[]
+  quotes          Quote[]
+  receipts        Receipt[]
+  activities      ActivityLog[]
+
+  @@map("companies")
+}
+
+// ─────────────────────────────────────────────
+// CONTACTS
+// ─────────────────────────────────────────────
+
+model Contact {
+  id          String   @id @default(uuid())
+  slug        String?  @unique
+  companyId   String
+  name        String
+  email       String?
+  phone       String?
+  role        String?
+  isPrimary   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("contacts")
+}
+
+// ─────────────────────────────────────────────
+// PROJECTS
+// ─────────────────────────────────────────────
+
+model Project {
+  id           String   @id @default(uuid())
+  slug         String?  @unique
+  companyId    String
+  name         String
+  description  String?
+  startDate    DateTime?
+  endDate      DateTime?
+  completion   Float    @default(0)
+  status       String   @default("ACTIVE")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  tasks        Task[]
+
+  @@map("projects")
+}
+
+// ─────────────────────────────────────────────
+// DEALS (SALES PIPELINE)
+// ─────────────────────────────────────────────
+
+model Deal {
+  id           String        @id @default(uuid())
+  slug         String?       @unique
+  title        String
+  value        Float         @default(0)
+  probability  Float         @default(0)
+  closeDate    DateTime?
+  stage        DealStage     @default(NEW)
+  stageId      String?
+  leadId       String?       @unique
+  companyId    String?
+  assignedToId String?
+  notes        String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  pipelineStage PipelineStage? @relation(fields: [stageId], references: [id])
+  lead          Lead?          @relation(fields: [leadId], references: [id])
+  company       Company?       @relation(fields: [companyId], references: [id])
+  assignedTo    User?          @relation("AssignedDeals", fields: [assignedToId], references: [id])
+  quotes        Quote[]
+  invoices      Invoice[]
+
+  @@map("deals")
+}
+
+// ─────────────────────────────────────────────
+// QUOTES
+// ─────────────────────────────────────────────
+
+model Quote {
+  id              String      @id @default(uuid())
+  quoteNumber     String      @unique
+  companyId       String?
+  dealId          String?
+  title           String
+  status          QuoteStatus @default(DRAFT)
+  validUntil      DateTime?
+  subtotal        Float       @default(0)
+  discountPercent Float       @default(0)
+  discountAmount  Float       @default(0)
+  taxPercent      Float       @default(18)
+  taxAmount       Float       @default(0)
+  total           Float       @default(0)
+  notes           String?
+  terms           String?
+  template        String      @default("classic")
+  builderState    Json?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  company         Company?    @relation(fields: [companyId], references: [id])
+  deal            Deal?       @relation(fields: [dealId], references: [id])
+  items           QuoteItem[]
+  invoice         Invoice?
+
+  @@map("quotes")
+}
+
+model QuoteItem {
+  id          String  @id @default(uuid())
+  quoteId     String
+  description String
+  hsn         String?
+  qty         Float   @default(1)
+  unit        String  @default("Nos")
+  rate            Float   @default(0)
+  discountPercent Float   @default(0)
+  taxPercent      Float   @default(18)
+  taxAmount       Float   @default(0)
+  total           Float   @default(0)
+  sortOrder       Int     @default(0)
+
+  quote       Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@map("quote_items")
+}
+
+// ─────────────────────────────────────────────
+// INVOICES
+// ─────────────────────────────────────────────
+
+model Invoice {
+  id              String        @id @default(uuid())
+  invoiceNumber   String        @unique
+  companyId       String?
+  dealId          String?
+  quoteId         String?       @unique
+  title           String
+  status          InvoiceStatus @default(UNPAID)
+  dueDate         DateTime?
+  subtotal        Float         @default(0)
+  discountPercent Float         @default(0)
+  discountAmount  Float         @default(0)
+  taxPercent      Float         @default(18)
+  taxAmount       Float         @default(0)
+  total           Float         @default(0)
+  amountPaid      Float         @default(0)
+  balanceDue      Float         @default(0)
+  notes           String?
+  terms           String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  company         Company?      @relation(fields: [companyId], references: [id])
+  deal            Deal?         @relation(fields: [dealId], references: [id])
+  quote           Quote?        @relation(fields: [quoteId], references: [id])
+  items           InvoiceItem[]
+  receipts        Receipt[]
+
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id          String   @id @default(uuid())
+  invoiceId   String
+  description String
+  hsn         String?
+  qty         Float    @default(1)
+  unit        String   @default("Nos")
+  rate        Float    @default(0)
+  taxPercent  Float    @default(18)
+  taxAmount   Float    @default(0)
+  total       Float    @default(0)
+  sortOrder   Int      @default(0)
+
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@map("invoice_items")
+}
+
+// ─────────────────────────────────────────────
+// RECEIPTS
+// ─────────────────────────────────────────────
+
+model Receipt {
+  id                 String        @id @default(uuid())
+  receiptNumber      String        @unique
+  invoiceId          String
+  companyId          String?
+  amount             Float
+  paymentMethod      PaymentMethod @default(BANK_TRANSFER)
+  transactionRef     String?
+  paymentDate        DateTime      @default(now())
+  verifiedByStaff    Boolean       @default(false)
+  verifiedAt         DateTime?
+  notes              String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  invoice            Invoice       @relation(fields: [invoiceId], references: [id])
+  company            Company?      @relation(fields: [companyId], references: [id])
+
+  @@map("receipts")
+}
+
+// ─────────────────────────────────────────────
+// TASKS & CALENDAR
+// ─────────────────────────────────────────────
+
+model Task {
+  id           String       @id @default(uuid())
+  slug         String?      @unique
+  title        String
+  description  String?
+  priority     TaskPriority @default(NORMAL)
+  status       TaskStatus   @default(TO_DO)
+  dueDate      DateTime?
+  companyId    String?
+  projectId    String?
+  dealId       String?
+  assignedToId String?
+  createdById  String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  assignedTo   User?        @relation("AssignedTasks", fields: [assignedToId], references: [id])
+  createdBy    User?        @relation("CreatedTasks", fields: [createdById], references: [id])
+  project      Project?     @relation(fields: [projectId], references: [id])
+
+  @@map("tasks")
+}
+
+model CalendarEvent {
+  id            String    @id @default(uuid())
+  title         String
+  description   String?
+  startDate     DateTime
+  endDate       DateTime?
+  allDay        Boolean   @default(false)
+  location      String?
+  companyId     String?
+  dealId        String?
+  googleEventId String?
+  createdById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  createdBy     User?     @relation("CreatedCalendarEvents", fields: [createdById], references: [id])
+
+  @@map("calendar_events")
+}
+
+// ─────────────────────────────────────────────
+// ATTENDANCE
+// ─────────────────────────────────────────────
+
+model Attendance {
+  id          String    @id @default(uuid())
+  userId      String
+  date        DateTime
+  punchIn     DateTime
+  punchOut    DateTime?
+  punchInIp   String?
+  punchOutIp  String?
+  hoursWorked Float?
+  status      String    @default("PRESENT") // PRESENT, LATE, HALF_DAY, ABSENT
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user        User      @relation(fields: [userId], references: [id])
+
+  @@unique([userId, date])
+  @@index([userId])
+  @@map("attendance")
+}
+
+// ─────────────────────────────────────────────
+// EMAIL TEMPLATES & LOGS
+// ─────────────────────────────────────────────
+
+model EmailTemplate {
+  id         String    @id @default(uuid())
+  name       String    @unique
+  trigger    String    // WELCOME / QUOTE / INVOICE / FOLLOW_UP / NEWSLETTER / CUSTOM
+  subject    String
+  body       String    // HTML
+  blocksJson String?   // JSON array of builder blocks — enables re-editing in visual builder
+  isActive   Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@map("email_templates")
+}
+
+model EmailLog {
+  id           String    @id @default(uuid())
+  to           String
+  subject      String
+  template     String?
+  status       String    @default("PENDING") // PENDING/SENT/FAILED
+  sentAt       DateTime?
+  opened       Boolean   @default(false)
+  openedAt     DateTime?
+  clicked      Boolean   @default(false)
+  clickedAt    DateTime?
+  error        String?
+  sentById     String?
+  createdAt    DateTime  @default(now())
+
+  sentBy       User?     @relation(fields: [sentById], references: [id])
+
+  @@map("email_logs")
+}
+
+// ─────────────────────────────────────────────
+// ACTIVITY LOG
+// ─────────────────────────────────────────────
+
+model ActivityLog {
+  id         String         @id @default(uuid())
+  entity     ActivityEntity
+  entityId   String
+  action     String
+  details    String?
+  userId     String?
+  companyId  String?
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime       @default(now())
+
+  user       User?          @relation(fields: [userId], references: [id])
+  company    Company?       @relation(fields: [companyId], references: [id])
+
+  @@index([entity, entityId])
+  @@index([userId])
+  @@map("activities")
+}
+
+// ─────────────────────────────────────────────
+// AUDIT LOG
+// ─────────────────────────────────────────────
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  table      String
+  recordId   String
+  action     String   // CREATE / UPDATE / DELETE
+  before     Json?
+  after      Json?
+  userId     String?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  user       User?    @relation(fields: [userId], references: [id])
+
+  @@index([table, recordId])
+  @@map("audit_logs")
+}
+
+// ─────────────────────────────────────────────
+// NOTIFICATION RULES
+// ─────────────────────────────────────────────
+
+model NotificationRule {
+  id          String   @id @default(uuid())
+  name        String
+  trigger     String
+  condition   String?
+  recipients  String[] // email array
+  channel     String   @default("EMAIL") // EMAIL / PUSH
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("notification_rules")
+}
+
+// ─────────────────────────────────────────────
+// LEAVE & PERMISSION REQUESTS
+// ─────────────────────────────────────────────
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum LeaveType {
+  CASUAL
+  SICK
+  EARNED
+  UNPAID
+  HALF_DAY
+  OTHER
+}
+
+model LeaveRequest {
+  id          String        @id @default(uuid())
+  userId      String
+  type        LeaveType     @default(CASUAL)
+  fromDate    DateTime
+  toDate      DateTime
+  days        Float
+  reason      String
+  status      RequestStatus @default(PENDING)
+  reviewedBy  String?
+  reviewNote  String?
+  reviewedAt  DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  user        User          @relation("LeaveRequests",  fields: [userId],     references: [id])
+  reviewer    User?         @relation("LeaveReviews",   fields: [reviewedBy], references: [id])
+
+  @@index([userId])
+  @@map("leave_requests")
+}
+
+model PermissionRequest {
+  id          String        @id @default(uuid())
+  userId      String
+  date        DateTime
+  fromTime    String
+  toTime      String
+  reason      String
+  status      RequestStatus @default(PENDING)
+  reviewedBy  String?
+  reviewNote  String?
+  reviewedAt  DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  user        User          @relation("PermissionRequests", fields: [userId],     references: [id])
+  reviewer    User?         @relation("PermissionReviews",  fields: [reviewedBy], references: [id])
+
+  @@index([userId])
+  @@map("permission_requests")
+}
+
+// ─────────────────────────────────────────────
+// IN-APP NOTIFICATIONS
+// ─────────────────────────────────────────────
+
+enum NotificationType {
+  LEAVE_APPROVED
+  LEAVE_REJECTED
+  PERMISSION_APPROVED
+  PERMISSION_REJECTED
+  GENERAL
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  type      NotificationType @default(GENERAL)
+  title     String
+  body      String
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}

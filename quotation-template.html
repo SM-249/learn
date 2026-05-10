@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Haftusaar – Quotation</title>
+<style>
+  /* ── Reset & Base ───────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --green:   #2E7D6A;
+    --green-dk:#1F5C4E;
+    --green-lt:#E8F5F1;
+    --text:    #1a1a1a;
+    --muted:   #555;
+    --border:  #d0d0d0;
+    --white:   #ffffff;
+    --font:    'Segoe UI', Arial, sans-serif;
+  }
+  body {
+    font-family: var(--font);
+    font-size: 13px;
+    color: var(--text);
+    background: #f0f0f0;
+    padding: 24px;
+  }
+
+  /* ── Page / Print wrapper ───────────────────────────────── */
+  .page {
+    background: var(--white);
+    width: 794px;   /* A4 portrait */
+    min-height: 1123px;
+    margin: 0 auto;
+    padding: 40px 48px 48px;
+    position: relative;
+    box-shadow: 0 4px 24px rgba(0,0,0,.18);
+  }
+
+  /* ── Toolbar (hidden on print) ──────────────────────────── */
+  .toolbar {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .toolbar button {
+    padding: 9px 22px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  .btn-print   { background: var(--green);   color:#fff; }
+  .btn-print:hover { background: var(--green-dk); }
+  .btn-add     { background: #1976d2; color:#fff; }
+  .btn-add:hover { background: #1255a4; }
+  .btn-remove  { background: #d32f2f; color:#fff; }
+  .btn-remove:hover { background: #a11; }
+  .btn-sow     { background: #7b1fa2; color:#fff; }
+  .btn-sow:hover { background: #510f72; }
+
+  /* ── Header ─────────────────────────────────────────────── */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 28px;
+  }
+  .logo-area { display: flex; flex-direction: column; gap: 10px; }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .logo-icon {
+    width: 44px; height: 44px;
+    background: var(--green);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .logo-icon::before {
+    content: '';
+    position: absolute;
+    width: 20px; height: 20px;
+    background: #00d4aa;
+    border-radius: 50%;
+    top: 6px; left: 6px;
+  }
+  .logo-icon::after {
+    content: '';
+    position: absolute;
+    width: 14px; height: 14px;
+    background: rgba(255,255,255,.4);
+    border-radius: 50%;
+    bottom: 6px; right: 6px;
+  }
+  .logo-text {
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--green);
+    letter-spacing: -0.5px;
+  }
+  .address {
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.7;
+    padding-left: 2px;
+  }
+  .meta-box { text-align: right; }
+  .meta-row { margin-bottom: 4px; font-size: 12.5px; color: var(--muted); }
+  .meta-row strong { color: var(--text); font-weight: 700; }
+  .meta-row [contenteditable] {
+    display: inline-block;
+    min-width: 80px;
+    border-bottom: 1px dashed var(--border);
+    outline: none;
+    padding: 1px 4px;
+    font-size: 12.5px;
+  }
+
+  /* ── Divider ─────────────────────────────────────────────── */
+  .divider {
+    height: 3px;
+    background: linear-gradient(to right, var(--green), var(--green-dk));
+    border-radius: 2px;
+    margin-bottom: 24px;
+  }
+
+  /* ── Quote Title ─────────────────────────────────────────── */
+  .quote-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--green);
+    margin-bottom: 18px;
+    text-align: center;
+  }
+
+  /* ── Items Table ─────────────────────────────────────────── */
+  .items-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 6px;
+  }
+  .items-table thead tr {
+    background: var(--green);
+    color: #fff;
+  }
+  .items-table thead th {
+    padding: 11px 14px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .6px;
+    text-transform: uppercase;
+  }
+  .items-table thead th:first-child { border-radius: 6px 0 0 0; }
+  .items-table thead th:last-child  { border-radius: 0 6px 0 0; text-align: right; }
+  .items-table thead th:nth-child(2),
+  .items-table thead th:nth-child(3),
+  .items-table thead th:nth-child(4) { text-align: center; }
+
+  .items-table tbody tr { border-bottom: 1px solid #e8e8e8; }
+  .items-table tbody tr:last-child { border-bottom: none; }
+  .items-table tbody tr:nth-child(even) { background: #fafafa; }
+  .items-table tbody td {
+    padding: 12px 14px;
+    vertical-align: top;
+  }
+  .items-table tbody td:nth-child(2) { text-align: center; }
+  .items-table tbody td:nth-child(3) { text-align: center; }
+  .items-table tbody td:nth-child(4) { text-align: right; font-weight: 600; color: var(--green-dk); }
+
+  /* editable cells */
+  [contenteditable] {
+    outline: none;
+    border-radius: 3px;
+    transition: background .15s;
+    min-height: 1em;
+  }
+  [contenteditable]:focus {
+    background: #fffbe6;
+    box-shadow: 0 0 0 2px #f0c040;
+    padding: 2px 4px;
+  }
+  .price-cell { min-width: 90px; display: inline-block; }
+
+  /* ── Totals ──────────────────────────────────────────────── */
+  .totals-wrapper {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 4px;
+    margin-bottom: 28px;
+  }
+  .totals-box {
+    width: 300px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .totals-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 16px;
+    font-size: 12.5px;
+    border-bottom: 1px solid #eee;
+  }
+  .totals-row:last-child { border-bottom: none; }
+  .totals-row.subtotal { background: #fafafa; }
+  .totals-row.tax { background: #fafafa; }
+  .totals-row.grand {
+    background: var(--green);
+    color: #fff;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .totals-row label { color: inherit; }
+  .totals-row .val { font-weight: 600; }
+  .totals-row.grand .val { font-weight: 800; }
+  #tax-rate-wrap { font-size: 11px; color: var(--muted); }
+  #tax-rate-wrap input {
+    width: 40px; border: 1px solid var(--border);
+    border-radius: 3px; padding: 1px 4px; font-size: 11px;
+    text-align: center;
+  }
+
+  /* ── Notes ───────────────────────────────────────────────── */
+  .notes-section {
+    margin-bottom: 24px;
+  }
+  .section-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--green);
+    border-left: 4px solid var(--green);
+    padding-left: 10px;
+    margin-bottom: 10px;
+  }
+  .notes-box {
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    min-height: 40px;
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+
+  /* ── SOW ─────────────────────────────────────────────────── */
+  .sow-section { margin-bottom: 28px; }
+  .sow-item {
+    margin-bottom: 14px;
+    border: 1px solid #e4e4e4;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .sow-item-header {
+    background: var(--green-lt);
+    padding: 8px 14px;
+    font-weight: 700;
+    font-size: 12.5px;
+    color: var(--green-dk);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sow-item-body {
+    padding: 10px 14px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.8;
+  }
+  .sow-item-body ul { padding-left: 18px; }
+  .sow-item-body li { margin-bottom: 2px; }
+
+  /* ── T&C ─────────────────────────────────────────────────── */
+  .tnc-section { margin-bottom: 28px; }
+  .tnc-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 20px;
+  }
+  .tnc-item {
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 6px 10px;
+    border-left: 3px solid var(--green);
+    background: #fafafa;
+    border-radius: 0 4px 4px 0;
+    line-height: 1.6;
+  }
+  .tnc-item strong { color: var(--text); }
+
+  /* ── Footer ──────────────────────────────────────────────── */
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-top: 20px;
+    border-top: 2px solid var(--green-lt);
+    margin-top: 10px;
+  }
+  .contact-info { font-size: 11.5px; color: var(--muted); line-height: 1.8; }
+  .contact-info strong { color: var(--green); font-size: 13px; }
+  .signature-block { text-align: right; }
+  .sig-line {
+    border-bottom: 1.5px solid var(--text);
+    width: 180px;
+    margin: 40px 0 4px auto;
+  }
+  .sig-label { font-size: 11px; color: var(--muted); }
+
+  /* ── Stamp watermark ─────────────────────────────────────── */
+  .stamp {
+    position: absolute;
+    bottom: 80px;
+    right: 60px;
+    width: 90px; height: 90px;
+    border: 3px solid rgba(46,125,106,.25);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: rgba(46,125,106,.3);
+    text-align: center;
+    line-height: 1.3;
+    user-select: none;
+    pointer-events: none;
+  }
+
+  /* ── Page 2 separator ────────────────────────────────────── */
+  .page-break { page-break-before: always; }
+
+  /* ── Print styles ────────────────────────────────────────── */
+  @media print {
+    body { background: none; padding: 0; }
+    .toolbar, .no-print { display: none !important; }
+    .page {
+      box-shadow: none;
+      padding: 28px 36px 36px;
+      width: 100%;
+      margin: 0;
+    }
+    [contenteditable]:focus { background: transparent; box-shadow: none; }
+    [contenteditable] { border-bottom: none !important; }
+    .meta-row [contenteditable] { border-bottom: none; }
+    @page { size: A4; margin: 0; }
+  }
+
+  /* ── Responsive ──────────────────────────────────────────── */
+  @media (max-width: 860px) {
+    .page { width: 100%; padding: 24px 16px; }
+    .tnc-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ TOOLBAR ══════════════════════════════════════════════ -->
+<div class="toolbar no-print">
+  <button class="btn-print" onclick="window.print()">🖨 Save / Print PDF</button>
+  <button class="btn-add"   onclick="addItem()">＋ Add Line Item</button>
+  <button class="btn-remove" onclick="removeLastItem()">− Remove Last Item</button>
+  <button class="btn-sow"   onclick="addSow()">＋ Add SOW Section</button>
+</div>
+
+<!-- ══ PAGE ═════════════════════════════════════════════════ -->
+<div class="page" id="page">
+
+  <!-- STAMP -->
+  <div class="stamp">Haftusaar<br>Technologies</div>
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="logo-area">
+      <div class="logo">
+        <div class="logo-icon"></div>
+        <span class="logo-text">Haftusaar</span>
+      </div>
+      <div class="address" contenteditable="true">
+        Elumalai St, Venkateswara Nagar,<br>
+        West Tambaram, Tambaram,<br>
+        Chennai, Tamil Nadu 600045
+      </div>
+    </div>
+    <div class="meta-box">
+      <div class="meta-row"><strong>CLIENT ID:</strong> <span contenteditable="true">249-22</span></div>
+      <div class="meta-row"><strong>DATE:</strong> <span contenteditable="true">25/08/2025</span></div>
+      <div class="meta-row"><strong>VALID TILL:</strong> <span contenteditable="true">25/09/2025</span></div>
+      <div class="meta-row"><strong>TO:</strong> <span contenteditable="true">Client Name</span></div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+  <div class="quote-title">Quotation</div>
+
+  <!-- ITEMS TABLE -->
+  <table class="items-table" id="items-table">
+    <thead>
+      <tr>
+        <th style="width:44%">Item Description</th>
+        <th style="width:14%">Duration</th>
+        <th style="width:20%">Price</th>
+        <th style="width:14%">Discount</th>
+        <th style="width:16%">Total</th>
+      </tr>
+    </thead>
+    <tbody id="items-body">
+      <!-- Row 1 -->
+      <tr>
+        <td>
+          <div contenteditable="true" style="font-weight:600">Website Development (CMS)</div>
+          <div contenteditable="true" style="font-size:11px;color:#777;margin-top:3px">Responsive CMS website with SEO setup &amp; contact form</div>
+        </td>
+        <td><span contenteditable="true">7 days</span></td>
+        <td><span class="price-cell" contenteditable="true" data-type="price" oninput="calcRow(this)">25999</span></td>
+        <td><span class="price-cell" contenteditable="true" data-type="discount" oninput="calcRow(this)">2500</span></td>
+        <td class="total-cell">₹ 23,499</td>
+      </tr>
+      <!-- Row 2 -->
+      <tr>
+        <td>
+          <div contenteditable="true" style="font-weight:600">Digital Marketing (PPC Campaigns)</div>
+          <div contenteditable="true" style="font-size:11px;color:#777;margin-top:3px">Google Ads, Meta Ads — monthly management fee</div>
+        </td>
+        <td><span contenteditable="true">Monthly</span></td>
+        <td><span class="price-cell" contenteditable="true" data-type="price" oninput="calcRow(this)">499</span></td>
+        <td><span class="price-cell" contenteditable="true" data-type="discount" oninput="calcRow(this)">0</span></td>
+        <td class="total-cell">₹ 499</td>
+      </tr>
+      <!-- Row 3 -->
+      <tr>
+        <td>
+          <div contenteditable="true" style="font-weight:600">Digital Marketing (SEO &amp; SMM – Organic)</div>
+          <div contenteditable="true" style="font-size:11px;color:#777;margin-top:3px">On-page/off-page SEO, 8–12 social posts/month, monthly reports</div>
+        </td>
+        <td><span contenteditable="true">Monthly</span></td>
+        <td><span class="price-cell" contenteditable="true" data-type="price" oninput="calcRow(this)">4999</span></td>
+        <td><span class="price-cell" contenteditable="true" data-type="discount" oninput="calcRow(this)">0</span></td>
+        <td class="total-cell">₹ 4,999</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- TOTALS -->
+  <div class="totals-wrapper">
+    <div class="totals-box">
+      <div class="totals-row subtotal">
+        <label>Subtotal</label>
+        <span class="val" id="subtotal">₹ 28,997</span>
+      </div>
+      <div class="totals-row tax">
+        <label>
+          GST
+          <span id="tax-rate-wrap">
+            (<input type="number" id="tax-rate" value="18" min="0" max="100" onchange="recalcAll()" /> %)
+          </span>
+        </label>
+        <span class="val" id="tax-amount">₹ 5,219</span>
+      </div>
+      <div class="totals-row grand">
+        <label>GRAND TOTAL</label>
+        <span class="val" id="grand-total">₹ 34,216</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTES -->
+  <div class="notes-section">
+    <div class="section-title">Notes / Payment Terms</div>
+    <div class="notes-box" contenteditable="true">
+      50% advance payment required before project start. Remaining 50% due upon completion.<br>
+      Digital marketing fees billed monthly in advance. Ad spend paid directly to platform by client.
+    </div>
+  </div>
+
+  <!-- SCOPE OF WORK -->
+  <div class="sow-section">
+    <div class="section-title">Scope of Work (SOW)</div>
+    <div id="sow-list">
+
+      <div class="sow-item">
+        <div class="sow-item-header">
+          <span>1.</span>
+          <span contenteditable="true">Website Development (CMS)</span>
+        </div>
+        <div class="sow-item-body" contenteditable="true">
+          <ul>
+            <li>Development of a fully functional CMS-based website.</li>
+            <li>Responsive design (mobile and desktop-friendly).</li>
+            <li>SEO setup (meta tags, alt tags, sitemap, Search Console).</li>
+            <li>Contact form integration.</li>
+            <li>Timeline: 7 working days.</li>
+            <li>Cost: ₹9,499 (discounted from ₹25,999 INR for special request).</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="sow-item">
+        <div class="sow-item-header">
+          <span>2.</span>
+          <span contenteditable="true">Digital Marketing (PPC Campaigns)</span>
+        </div>
+        <div class="sow-item-body" contenteditable="true">
+          <ul>
+            <li>Setup and management of PPC campaigns (Google Ads, Meta Ads).</li>
+            <li>Monthly monitoring and optimization of campaigns.</li>
+            <li>Cost: ₹499/month management fee; ad spend is extra, paid directly to platform.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="sow-item">
+        <div class="sow-item-header">
+          <span>3.</span>
+          <span contenteditable="true">Digital Marketing (SEO &amp; SMM – Organic)</span>
+        </div>
+        <div class="sow-item-body" contenteditable="true">
+          <ul>
+            <li>On-page and off-page SEO optimization.</li>
+            <li>Keyword research and implementation.</li>
+            <li>Monthly SEO reports.</li>
+            <li>Social media management (Facebook, Instagram, LinkedIn) — 8–12 posts/month.</li>
+            <li>Cost: ₹4,999/month.</li>
+          </ul>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- TERMS & CONDITIONS -->
+  <div class="tnc-section">
+    <div class="section-title">Terms &amp; Conditions</div>
+    <div class="tnc-grid">
+      <div class="tnc-item" contenteditable="true"><strong>Payment:</strong> 50% advance before start. Balance on completion. Monthly services billed in advance.</div>
+      <div class="tnc-item" contenteditable="true"><strong>Revisions:</strong> Up to 2 rounds included. Additional revisions charged separately.</div>
+      <div class="tnc-item" contenteditable="true"><strong>Ad Spend:</strong> PPC management fee only. Ad budget paid directly by client to platform.</div>
+      <div class="tnc-item" contenteditable="true"><strong>Timelines:</strong> Delays due to late content submission by client may extend the timeline.</div>
+      <div class="tnc-item" contenteditable="true"><strong>Ownership:</strong> Full ownership transferred to client upon final payment. Provider retains portfolio rights.</div>
+      <div class="tnc-item" contenteditable="true"><strong>Confidentiality:</strong> Both parties agree to maintain confidentiality of business strategies and sensitive data.</div>
+      <div class="tnc-item" contenteditable="true"><strong>Termination:</strong> Digital marketing services may be terminated with 30-day notice. Rendered fees non-refundable.</div>
+      <div class="tnc-item" contenteditable="true"><strong>Liability:</strong> Not liable for third-party platform downtime, algorithm changes, or external factors beyond control.</div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <div class="contact-info">
+      <strong>Haftusaar Technologies</strong><br>
+      <span contenteditable="true">INFO@HAFTUSAAR.COM</span><br>
+      <span contenteditable="true">+91 63820 08564</span>
+    </div>
+    <div class="signature-block">
+      <div class="sig-line"></div>
+      <div class="sig-label">Authorised Signatory</div>
+    </div>
+  </div>
+
+</div><!-- end .page -->
+
+<!-- ══ JAVASCRIPT ═══════════════════════════════════════════ -->
+<script>
+  /* ── helpers ── */
+  const fmt = n => '₹ ' + Math.round(n).toLocaleString('en-IN');
+  const num = s => parseFloat((s || '0').replace(/[^0-9.]/g, '')) || 0;
+
+  function calcRow(el) {
+    const row   = el.closest('tr');
+    const price = num(row.querySelector('[data-type="price"]').textContent);
+    const disc  = num(row.querySelector('[data-type="discount"]').textContent);
+    const total = Math.max(0, price - disc);
+    row.querySelector('.total-cell').textContent = fmt(total);
+    recalcTotals();
+  }
+
+  function recalcTotals() {
+    let sub = 0;
+    document.querySelectorAll('.total-cell').forEach(td => {
+      sub += num(td.textContent);
+    });
+    const rate    = parseFloat(document.getElementById('tax-rate').value) || 0;
+    const taxAmt  = sub * rate / 100;
+    const grand   = sub + taxAmt;
+    document.getElementById('subtotal').textContent   = fmt(sub);
+    document.getElementById('tax-amount').textContent = fmt(taxAmt);
+    document.getElementById('grand-total').textContent = fmt(grand);
+  }
+
+  function recalcAll() {
+    document.querySelectorAll('[data-type="price"]').forEach(el => calcRow(el));
+  }
+
+  /* ── add / remove row ── */
+  function addItem() {
+    const tbody = document.getElementById('items-body');
+    const idx   = tbody.rows.length + 1;
+    const tr    = document.createElement('tr');
+    tr.innerHTML = `
+      <td>
+        <div contenteditable="true" style="font-weight:600">New Item ${idx}</div>
+        <div contenteditable="true" style="font-size:11px;color:#777;margin-top:3px">Description</div>
+      </td>
+      <td><span contenteditable="true">–</span></td>
+      <td><span class="price-cell" contenteditable="true" data-type="price" oninput="calcRow(this)">0</span></td>
+      <td><span class="price-cell" contenteditable="true" data-type="discount" oninput="calcRow(this)">0</span></td>
+      <td class="total-cell">₹ 0</td>`;
+    tbody.appendChild(tr);
+    recalcTotals();
+  }
+
+  function removeLastItem() {
+    const tbody = document.getElementById('items-body');
+    if (tbody.rows.length > 1) { tbody.deleteRow(-1); recalcTotals(); }
+  }
+
+  /* ── add SOW section ── */
+  function addSow() {
+    const list = document.getElementById('sow-list');
+    const n    = list.children.length + 1;
+    const div  = document.createElement('div');
+    div.className = 'sow-item';
+    div.innerHTML = `
+      <div class="sow-item-header">
+        <span>${n}.</span>
+        <span contenteditable="true">New Section Title</span>
+      </div>
+      <div class="sow-item-body" contenteditable="true">
+        <ul><li>Deliverable 1</li><li>Deliverable 2</li></ul>
+      </div>`;
+    list.appendChild(div);
+  }
+
+  /* ── init ── */
+  recalcTotals();
+</script>
+</body>
+</html>
